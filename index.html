@@ -132,7 +132,10 @@
     <div id="watermark-preview-wrapper" class="absolute z-10 max-w-[86vw]">
       <div id="watermark-card" class="rounded-xl px-3.5 py-2.5 text-white transition-all duration-200 bg-black/50 backdrop-blur-sm border border-white/15">
         <img id="wm-preview-logo-inline" src="" alt="公司 Logo" class="hidden object-contain mb-1.5 drop-shadow" />
-        <div id="wm-preview-location" class="font-bold text-base leading-snug tracking-wide hidden"></div>
+        <div id="wm-preview-location" class="font-bold text-base leading-snug tracking-wide hidden items-center gap-1.5">
+          <span id="wm-location-icon" class="inline-flex items-center justify-center shrink-0"></span>
+          <span id="wm-location-text"></span>
+        </div>
         <div id="wm-preview-time" class="font-semibold text-sm leading-snug text-amber-300 tracking-wide"></div>
         <div id="wm-preview-address" class="text-xs leading-snug text-white/95 mt-0.5 break-words"></div>
         <div id="wm-preview-coords" class="text-[11px] leading-snug text-white/75 font-mono mt-0.5"></div>
@@ -167,14 +170,14 @@
         </svg>
       </button>
 
-      <!-- 備用方案：直接呼叫原生相機或選取相片 -->
-      <label for="fallback-file-input" title="使用系統相機 / 選取照片"
+      <!-- 備用方案：從相簿選取照片或呼叫系統相機 -->
+      <label for="fallback-file-input" title="從相簿選取照片補印浮水印"
              class="glass rounded-full p-2.5 text-white active:scale-95 transition flex items-center justify-center cursor-pointer">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
         </svg>
       </label>
-      <input id="fallback-file-input" type="file" accept="image/*" capture="environment" class="hidden" />
+      <input id="fallback-file-input" type="file" accept="image/*" class="hidden" />
     </div>
   </header>
 
@@ -252,6 +255,26 @@
               <option value="bottom-right">右下角</option>
             </select>
           </div>
+        </div>
+
+        <!-- 位置圖示樣式與連拍模式 -->
+        <div class="grid grid-cols-2 gap-2.5 items-end">
+          <div>
+            <label class="block text-xs text-white/70 mb-1">位置小圖示樣式</label>
+            <select id="select-location-icon"
+                    class="w-full bg-zinc-800 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-400">
+              <option value="pin-minimal" selected>簡約定位點</option>
+              <option value="bar">文青細豎線</option>
+              <option value="house">簡約建築</option>
+              <option value="diamond">質感菱形 ◆</option>
+              <option value="none">無圖示（純文字）</option>
+              <option value="emoji">經典紅圖釘 📍</option>
+            </select>
+          </div>
+          <label class="flex items-center justify-between bg-white/5 border border-white/10 rounded-xl px-3 py-2 cursor-pointer h-[34px]">
+            <span class="text-xs text-white/90">連拍不彈窗</span>
+            <input id="toggle-burst" type="checkbox" class="w-4 h-4 accent-blue-500 rounded" />
+          </label>
         </div>
 
         <!-- 公司 Logo 設定區塊 -->
@@ -341,9 +364,10 @@
 
       <!-- 右側：最近一張照片縮圖 / 預覽入口 -->
       <button id="btn-last-photo" type="button" disabled
-              class="glass rounded-2xl w-[68px] h-[54px] overflow-hidden flex items-center justify-center active:scale-95 transition disabled:opacity-40">
+              class="relative glass rounded-2xl w-[68px] h-[54px] overflow-hidden flex items-center justify-center active:scale-95 transition disabled:opacity-40">
         <img id="last-photo-thumb" src="" alt="最近拍攝" class="w-full h-full object-cover hidden" />
         <span id="last-photo-placeholder" class="text-[11px] text-white/60">相片</span>
+        <span id="photo-count-badge" class="hidden absolute top-1 right-1 bg-blue-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none shadow">0</span>
       </button>
     </div>
   </footer>
@@ -376,36 +400,53 @@
   <div id="preview-modal" class="fixed inset-0 z-50 bg-black/95 backdrop-blur-md hidden flex-col">
     <!-- 頂部工具列 -->
     <div class="flex items-center justify-between px-4 pb-3" style="padding-top: calc(var(--safe-top) + 12px);">
-      <span class="text-sm font-semibold text-white">照片預覽</span>
-      <button id="btn-close-preview" type="button"
-              class="glass rounded-full px-4 py-1.5 text-xs font-medium text-white active:scale-95 transition">
-        繼續拍攝
+      <div class="flex items-center gap-2">
+        <span class="text-sm font-semibold text-white">照片預覽</span>
+        <span id="preview-counter" class="text-xs text-zinc-400 font-mono"></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-clear-gallery" type="button"
+                class="hidden text-xs text-red-300/90 px-2.5 py-1.5 rounded-full bg-red-500/15 border border-red-500/30 active:scale-95 transition">
+          清空暫存
+        </button>
+        <button id="btn-close-preview" type="button"
+                class="glass rounded-full px-4 py-1.5 text-xs font-medium text-white active:scale-95 transition">
+          繼續拍攝
+        </button>
+      </div>
+    </div>
+
+    <!-- 照片顯示區（支援多張左右切換） -->
+    <div class="relative flex-1 flex items-center justify-center p-4 overflow-hidden">
+      <button id="btn-prev-photo" type="button" aria-label="上一張"
+              class="hidden absolute left-3 z-10 glass rounded-full w-10 h-10 flex items-center justify-center text-white active:scale-90 transition">
+        ‹
+      </button>
+      <img id="preview-image" src="" alt="拍攝結果" class="max-w-full max-h-full object-contain rounded-xl shadow-2xl border border-white/10" />
+      <button id="btn-next-photo" type="button" aria-label="下一張"
+              class="hidden absolute right-3 z-10 glass rounded-full w-10 h-10 flex items-center justify-center text-white active:scale-90 transition">
+        ›
       </button>
     </div>
 
-    <!-- 照片顯示區 -->
-    <div class="flex-1 flex items-center justify-center p-4 overflow-hidden">
-      <img id="preview-image" src="" alt="拍攝結果" class="max-w-full max-h-full object-contain rounded-xl shadow-2xl border border-white/10" />
-    </div>
-
     <!-- 底部儲存按鈕與 iPhone 提示 -->
-    <div class="px-5 pt-2 space-y-3" style="padding-bottom: calc(var(--safe-bottom) + 20px);">
-      <div class="flex gap-3">
+    <div class="px-5 pt-2 space-y-2.5" style="padding-bottom: calc(var(--safe-bottom) + 20px);">
+      <div class="flex gap-2.5">
         <button id="btn-share-photo" type="button"
                 class="flex-1 bg-blue-600 hover:bg-blue-500 active:scale-95 transition text-white font-semibold py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
           </svg>
-          儲存 / 分享照片
+          存入 iPhone 相簿
         </button>
 
-        <a id="btn-download-photo" href="#" download="watermark.jpg"
-           class="glass active:scale-95 transition text-white font-medium py-3.5 px-5 rounded-2xl text-sm flex items-center justify-center">
-          下載
-        </a>
+        <button id="btn-share-all" type="button"
+                class="hidden flex-1 bg-emerald-600 hover:bg-emerald-500 active:scale-95 transition text-white font-semibold py-3.5 rounded-2xl text-sm flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/25">
+          一次存全部
+        </button>
       </div>
       <p class="text-[11px] text-center text-zinc-400 leading-relaxed">
-        iPhone 提示：點擊「儲存 / 分享照片」選擇「儲存影像」，或直接長按上方照片加入「照片」。
+        點「存入 iPhone 相簿」→ 選「儲存影像」，或直接長按上方照片加入相簿（不會重開相機）。
       </p>
     </div>
   </div>
@@ -450,6 +491,8 @@
       showBg: true,
       fontSize: 'medium',        // 'small' | 'medium' | 'large'
       wmPos: 'bottom-left',      // 'bottom-left' | 'bottom-right'
+      locationIconStyle: 'pin-minimal', // 'pin-minimal' | 'bar' | 'house' | 'diamond' | 'none' | 'emoji'
+      burstMode: false,          // 連拍模式：拍完不彈出預覽，可最後一次存全部
       // 公司 Logo 設定
       logoDataUrl: '',
       logoImage: null,
@@ -457,10 +500,9 @@
       logoPos: 'top-right',      // 'top-right' | 'top-left' | 'inside'
       logoSize: 15,              // 短邊百分比 (8 ~ 28)
       logoOpacity: 90,           // 百分比 (20 ~ 100)
-      // 最新拍攝的照片 Blob 與檔案資訊
-      lastBlob: null,
-      lastDataUrl: null,
-      lastFilename: ''
+      // 拍攝暫存相簿（支援多張批次存入相簿）
+      photoGallery: [],
+      previewIndex: 0
     };
 
     // DOM 元素參考
@@ -473,6 +515,8 @@
       wmWrapper: document.getElementById('watermark-preview-wrapper'),
       wmCard: document.getElementById('watermark-card'),
       wmLocation: document.getElementById('wm-preview-location'),
+      wmLocationIcon: document.getElementById('wm-location-icon'),
+      wmLocationText: document.getElementById('wm-location-text'),
       wmTime: document.getElementById('wm-preview-time'),
       wmAddress: document.getElementById('wm-preview-address'),
       wmCoords: document.getElementById('wm-preview-coords'),
@@ -496,6 +540,8 @@
       toggleBg: document.getElementById('toggle-bg'),
       selectFontSize: document.getElementById('select-font-size'),
       selectWmPos: document.getElementById('select-wm-pos'),
+      selectLocationIcon: document.getElementById('select-location-icon'),
+      toggleBurst: document.getElementById('toggle-burst'),
       toggleLogo: document.getElementById('toggle-logo'),
       inputLogoFile: document.getElementById('input-logo-file'),
       btnRemoveLogo: document.getElementById('btn-remove-logo'),
@@ -510,13 +556,18 @@
       btnLastPhoto: document.getElementById('btn-last-photo'),
       lastPhotoThumb: document.getElementById('last-photo-thumb'),
       lastPhotoPlaceholder: document.getElementById('last-photo-placeholder'),
+      photoCountBadge: document.getElementById('photo-count-badge'),
       startupOverlay: document.getElementById('startup-overlay'),
       btnStartApp: document.getElementById('btn-start-app'),
       previewModal: document.getElementById('preview-modal'),
       previewImage: document.getElementById('preview-image'),
+      previewCounter: document.getElementById('preview-counter'),
+      btnPrevPhoto: document.getElementById('btn-prev-photo'),
+      btnNextPhoto: document.getElementById('btn-next-photo'),
+      btnClearGallery: document.getElementById('btn-clear-gallery'),
       btnClosePreview: document.getElementById('btn-close-preview'),
       btnSharePhoto: document.getElementById('btn-share-photo'),
-      btnDownloadPhoto: document.getElementById('btn-download-photo'),
+      btnShareAll: document.getElementById('btn-share-all'),
       toast: document.getElementById('toast'),
       canvas: document.getElementById('capture-canvas')
     };
@@ -550,6 +601,8 @@
         if (typeof saved.showBg === 'boolean') state.showBg = saved.showBg;
         if (typeof saved.fontSize === 'string') state.fontSize = saved.fontSize;
         if (typeof saved.wmPos === 'string') state.wmPos = saved.wmPos;
+        if (typeof saved.locationIconStyle === 'string') state.locationIconStyle = saved.locationIconStyle;
+        if (typeof saved.burstMode === 'boolean') state.burstMode = saved.burstMode;
         if (typeof saved.logoDataUrl === 'string') state.logoDataUrl = saved.logoDataUrl;
         if (typeof saved.showLogo === 'boolean') state.showLogo = saved.showLogo;
         if (typeof saved.logoPos === 'string') state.logoPos = saved.logoPos;
@@ -567,6 +620,8 @@
       els.toggleBg.checked = state.showBg;
       els.selectFontSize.value = state.fontSize;
       els.selectWmPos.value = state.wmPos;
+      els.selectLocationIcon.value = state.locationIconStyle;
+      els.toggleBurst.checked = state.burstMode;
       els.toggleLogo.checked = state.showLogo;
       els.selectLogoPos.value = state.logoPos;
       els.inputLogoSize.value = state.logoSize;
@@ -592,6 +647,8 @@
           showBg: state.showBg,
           fontSize: state.fontSize,
           wmPos: state.wmPos,
+          locationIconStyle: state.locationIconStyle,
+          burstMode: state.burstMode,
           logoDataUrl: state.logoDataUrl,
           showLogo: state.showLogo,
           logoPos: state.logoPos,
@@ -644,25 +701,27 @@
 
     /**
      * ============================================================
-     * 時間格式化
+     * 時間格式化工具
      * ============================================================
      */
-    function getFormattedDateTime(date = new Date()) {
+    function getFormattedDateTime() {
+      const now = new Date();
       const pad = (n) => String(n).padStart(2, '0');
-      const days = ['日', '一', '二', '三', '四', '五', '六'];
-      const y = date.getFullYear();
-      const m = pad(date.getMonth() + 1);
-      const d = pad(date.getDate());
-      const hh = pad(date.getHours());
-      const mm = pad(date.getMinutes());
-      const ss = pad(date.getSeconds());
-      const w = days[date.getDay()];
-      return `${y}/${m}/${d} ${hh}:${mm}:${ss} 星期${w}`;
+      const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+      const y = now.getFullYear();
+      const m = pad(now.getMonth() + 1);
+      const d = pad(now.getDate());
+      const hh = pad(now.getHours());
+      const mm = pad(now.getMinutes());
+      const ss = pad(now.getSeconds());
+      const wd = weekdays[now.getDay()];
+      return `${y}/${m}/${d} ${hh}:${mm}:${ss} ${wd}`;
     }
 
-    function getFilenameTimestamp(date = new Date()) {
+    function getFilenameTimestamp() {
+      const now = new Date();
       const pad = (n) => String(n).padStart(2, '0');
-      return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+      return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
     }
 
     /**
@@ -676,265 +735,211 @@
       'landscape-right': '橫幅 (右)'
     };
 
-    function updateOrientationUI() {
-      const prefix = state.orientationMode === 'auto' ? '自動：' : '鎖定：';
-      els.orientationLabel.textContent = `${prefix}${ORIENTATION_LABELS[state.currentOrientation]}`;
-
-      // 若瀏覽器本身已處於橫向（未開啟 iPhone 直向鎖定），則畫面本身已是橫幅，不需額外旋轉文字
-      const isViewportLandscape = window.innerWidth > window.innerHeight;
-      const w = els.wmWrapper;
-      const l = els.logoWrapper;
-
-      // 重設定位屬性
-      [w, l].forEach((el) => {
-        el.style.top = 'auto';
-        el.style.bottom = 'auto';
-        el.style.left = 'auto';
-        el.style.right = 'auto';
-      });
-
-      if (isViewportLandscape || state.currentOrientation === 'portrait') {
-        // 1. 浮水印位置（左下 / 右下）
-        w.style.bottom = 'calc(var(--safe-bottom) + 118px)';
-        w.style.transform = 'rotate(0deg)';
-        w.style.maxWidth = isViewportLandscape ? '48vw' : '86vw';
-        if (state.wmPos === 'bottom-right') {
-          w.style.right = '16px';
-          w.style.transformOrigin = 'bottom right';
-        } else {
-          w.style.left = '16px';
-          w.style.transformOrigin = 'bottom left';
-        }
-
-        // 2. 獨立 Logo 位置（右上 / 左上）
-        l.style.top = 'calc(var(--safe-top) + 64px)';
-        l.style.transform = 'rotate(0deg)';
-        if (state.logoPos === 'top-left') {
-          l.style.left = '16px';
-          l.style.transformOrigin = 'top left';
-        } else {
-          l.style.right = '16px';
-          l.style.transformOrigin = 'top right';
-        }
-      } else if (state.currentOrientation === 'landscape-left') {
-        // 手機逆時針旋轉 90°（頂部朝左）：元素順時針轉 90° 對人眼保持正向
-        w.style.maxWidth = '56vh';
-        if (state.wmPos === 'bottom-right') {
-          w.style.left = '18px';
-          w.style.bottom = 'calc(var(--safe-bottom) + 118px)';
-          w.style.transformOrigin = 'bottom left';
-          w.style.transform = 'rotate(90deg) translateX(-100%)';
-        } else {
-          w.style.left = '18px';
-          w.style.top = 'calc(var(--safe-top) + 76px)';
-          w.style.transformOrigin = 'top left';
-          w.style.transform = 'rotate(90deg) translateY(-100%)';
-        }
-
-        // 獨立 Logo（實體橫幅的右上角 = 直向螢幕右下區域；實體左上角 = 直向螢幕右上區域）
-        if (state.logoPos === 'top-left') {
-          l.style.right = '18px';
-          l.style.top = 'calc(var(--safe-top) + 76px)';
-          l.style.transformOrigin = 'top right';
-          l.style.transform = 'rotate(90deg) translateX(100%)';
-        } else {
-          l.style.right = '18px';
-          l.style.bottom = 'calc(var(--safe-bottom) + 118px)';
-          l.style.transformOrigin = 'bottom right';
-          l.style.transform = 'rotate(90deg) translateY(100%)';
-        }
-      } else if (state.currentOrientation === 'landscape-right') {
-        // 手機順時針旋轉 90°（頂部朝右）：元素逆時針轉 90° 對人眼保持正向
-        w.style.maxWidth = '56vh';
-        if (state.wmPos === 'bottom-right') {
-          w.style.right = '18px';
-          w.style.top = 'calc(var(--safe-top) + 76px)';
-          w.style.transformOrigin = 'top right';
-          w.style.transform = 'rotate(-90deg) translateX(100%)';
-        } else {
-          w.style.right = '18px';
-          w.style.bottom = 'calc(var(--safe-bottom) + 118px)';
-          w.style.transformOrigin = 'bottom right';
-          w.style.transform = 'rotate(-90deg) translateY(100%)';
-        }
-
-        // 獨立 Logo（實體橫幅的右上角 = 直向螢幕左上區域；實體左上角 = 直向螢幕左下區域）
-        if (state.logoPos === 'top-left') {
-          l.style.left = '18px';
-          l.style.bottom = 'calc(var(--safe-bottom) + 118px)';
-          l.style.transformOrigin = 'bottom left';
-          l.style.transform = 'rotate(-90deg) translateX(-100%)';
-        } else {
-          l.style.left = '18px';
-          l.style.top = 'calc(var(--safe-top) + 76px)';
-          l.style.transformOrigin = 'top left';
-          l.style.transform = 'rotate(-90deg) translateY(-100%)';
-        }
-      }
-    }
-
-    /**
-     * 處理 devicemotion 事件（使用低通濾波避免邊界抖動）
-     */
-    function handleDeviceMotion(event) {
+    function handleDeviceMotion(e) {
       if (state.orientationMode !== 'auto') return;
-      const acc = event.accelerationIncludingGravity;
+      const acc = e.accelerationIncludingGravity;
       if (!acc || acc.x === null || acc.y === null) return;
 
-      // 低通濾波平滑化
-      const alpha = 0.2;
+      // 低通濾波避免手持晃動造成畫面閃爍
+      const alpha = 0.18;
       state.smoothX = state.smoothX * (1 - alpha) + acc.x * alpha;
       state.smoothY = state.smoothY * (1 - alpha) + acc.y * alpha;
 
       const absX = Math.abs(state.smoothX);
       const absY = Math.abs(state.smoothY);
+      let nextOrientation = state.currentOrientation;
 
-      // 磁滯門檻（需明顯傾斜超過 5.5 m/s² 才切換）
-      let detected = state.currentOrientation;
-      if (absX > 5.5 && absX > absY * 1.25) {
-        // iOS Safari 座標系：手機逆時針轉（頂部朝左）時 x 為負值；順時針轉（頂部朝右）時 x 為正值
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        if (isIOS) {
-          detected = state.smoothX < 0 ? 'landscape-left' : 'landscape-right';
-        } else {
-          detected = state.smoothX > 0 ? 'landscape-left' : 'landscape-right';
-        }
-      } else if (absY > 5.5 && absY > absX * 1.25) {
-        detected = 'portrait';
+      // 加入遲滯閾值，避免在 45 度邊界反覆跳動
+      if (absX > absY + 2.2) {
+        nextOrientation = state.smoothX > 0 ? 'landscape-right' : 'landscape-left';
+      } else if (absY > absX + 2.2) {
+        nextOrientation = 'portrait';
       }
 
-      if (detected !== state.currentOrientation) {
-        state.currentOrientation = detected;
+      if (nextOrientation !== state.currentOrientation) {
+        state.currentOrientation = nextOrientation;
         updateOrientationUI();
       }
     }
 
-    /**
-     * 備用：處理 deviceorientation 事件（若裝置不支援 devicemotion）
-     */
-    function handleDeviceOrientation(event) {
-      if (state.orientationMode !== 'auto') return;
-      if (event.gamma === null || event.beta === null) return;
-      // 若已有 devicemotion 數據則以 devicemotion 為主
-      if (Math.abs(state.smoothX) > 0.1 || Math.abs(state.smoothY) > 0.1) return;
-
-      const { beta, gamma } = event;
-      let detected = state.currentOrientation;
-      if (Math.abs(gamma) > 45 && Math.abs(beta) < 45) {
-        detected = gamma > 0 ? 'landscape-left' : 'landscape-right';
-      } else if (Math.abs(beta) > 50) {
-        detected = 'portrait';
-      }
-
-      if (detected !== state.currentOrientation) {
-        state.currentOrientation = detected;
-        updateOrientationUI();
-      }
-    }
-
-    /**
-     * 請求 iOS 13+ 動作與方向感測器權限
-     */
     async function requestMotionPermissions() {
       try {
         if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
           const res = await DeviceMotionEvent.requestPermission();
           if (res === 'granted') {
             window.addEventListener('devicemotion', handleDeviceMotion);
+          } else {
+            showToast('未授權陀螺儀，可點左上角按鈕手動切換方向');
           }
         } else {
           window.addEventListener('devicemotion', handleDeviceMotion);
         }
-
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-          const res = await DeviceOrientationEvent.requestPermission();
-          if (res === 'granted') {
-            window.addEventListener('deviceorientation', handleDeviceOrientation);
-          }
-        } else {
-          window.addEventListener('deviceorientation', handleDeviceOrientation);
-        }
       } catch (err) {
-        console.warn('陀螺儀權限請求失敗或非 HTTPS 環境:', err);
+        console.warn('陀螺儀權限請求失敗:', err);
+      }
+    }
+
+    function updateOrientationUI() {
+      const prefix = state.orientationMode === 'auto' ? '自動：' : '鎖定：';
+      els.orientationLabel.textContent = `${prefix}${ORIENTATION_LABELS[state.currentOrientation] || '直幅'}`;
+
+      const isViewportLandscape = window.innerWidth > window.innerHeight;
+      const wm = els.wmWrapper;
+      const logo = els.logoWrapper;
+
+      // 重設浮水印容器定位屬性
+      wm.style.top = 'auto';
+      wm.style.bottom = 'auto';
+      wm.style.left = 'auto';
+      wm.style.right = 'auto';
+      wm.style.transform = '';
+      wm.style.transformOrigin = 'center center';
+
+      // 重設獨立 Logo 容器定位屬性
+      logo.style.top = 'auto';
+      logo.style.bottom = 'auto';
+      logo.style.left = 'auto';
+      logo.style.right = 'auto';
+      logo.style.transform = '';
+      logo.style.transformOrigin = 'center center';
+
+      const isRightWm = state.wmPos === 'bottom-right';
+      const isLeftLogo = state.logoPos === 'top-left';
+
+      if (isViewportLandscape || state.currentOrientation === 'portrait') {
+        // 直幅或系統本身已轉為橫幅
+        wm.style.bottom = 'calc(var(--safe-bottom) + 124px)';
+        if (isRightWm) {
+          wm.style.right = '16px';
+        } else {
+          wm.style.left = '16px';
+        }
+
+        logo.style.top = 'calc(var(--safe-top) + 64px)';
+        if (isLeftLogo) {
+          logo.style.left = '16px';
+        } else {
+          logo.style.right = '16px';
+        }
+      } else if (state.currentOrientation === 'landscape-left') {
+        // 手機逆時針橫拿（頂部朝左）：視覺內容順時針轉 90 度保持正向
+        wm.style.transformOrigin = isRightWm ? 'bottom right' : 'bottom left';
+        wm.style.transform = 'rotate(90deg)';
+        if (isRightWm) {
+          wm.style.bottom = 'calc(var(--safe-bottom) + 130px)';
+          wm.style.left = '16px';
+        } else {
+          wm.style.top = 'calc(var(--safe-top) + 68px)';
+          wm.style.left = '16px';
+        }
+
+        logo.style.transform = 'rotate(90deg)';
+        if (isLeftLogo) {
+          logo.style.top = 'calc(var(--safe-top) + 72px)';
+          logo.style.right = '16px';
+        } else {
+          logo.style.bottom = 'calc(var(--safe-bottom) + 136px)';
+          logo.style.right = '16px';
+        }
+      } else if (state.currentOrientation === 'landscape-right') {
+        // 手機順時針橫拿（頂部朝右）：視覺內容逆時針轉 90 度保持正向
+        wm.style.transformOrigin = isRightWm ? 'bottom right' : 'bottom left';
+        wm.style.transform = 'rotate(-90deg)';
+        if (isRightWm) {
+          wm.style.top = 'calc(var(--safe-top) + 68px)';
+          wm.style.right = '16px';
+        } else {
+          wm.style.bottom = 'calc(var(--safe-bottom) + 130px)';
+          wm.style.right = '16px';
+        }
+
+        logo.style.transform = 'rotate(-90deg)';
+        if (isLeftLogo) {
+          logo.style.bottom = 'calc(var(--safe-bottom) + 136px)';
+          logo.style.left = '16px';
+        } else {
+          logo.style.top = 'calc(var(--safe-top) + 72px)';
+          logo.style.left = '16px';
+        }
       }
     }
 
     /**
      * ============================================================
-     * GPS 定位與 OpenStreetMap 反查中文地址
+     * GPS 定位與 OpenStreetMap 中文地址反查
      * ============================================================
      */
-    let geoWatchId = null;
-
-    function startGPS() {
-      if (!('geolocation' in navigator)) {
-        els.gpsStatusBadge.textContent = '不支援 GPS';
-        els.gpsStatusBadge.className = 'text-[11px] text-red-400';
-        return;
-      }
-
-      els.gpsStatusBadge.textContent = '定位中...';
-      els.gpsStatusBadge.className = 'text-[11px] text-amber-400';
-
-      if (geoWatchId !== null) {
-        navigator.geolocation.clearWatch(geoWatchId);
-      }
-
-      geoWatchId = navigator.geolocation.watchPosition(
-        (pos) => {
-          state.lat = pos.coords.latitude;
-          state.lon = pos.coords.longitude;
-          els.gpsStatusBadge.textContent = `已定位 (±${Math.round(pos.coords.accuracy)}m)`;
-          els.gpsStatusBadge.className = 'text-[11px] text-emerald-400';
-          updateWatermarkPreview();
-
-          // 每 15 秒最多反查一次地址，避免頻繁請求 API
-          const now = Date.now();
-          if (!state.manualAddressEdited && (now - state.lastGeocodeTime > 15000 || !state.address)) {
-            state.lastGeocodeTime = now;
-            reverseGeocode(state.lat, state.lon);
-          }
-        },
-        (err) => {
-          console.warn('GPS 錯誤:', err);
-          els.gpsStatusBadge.textContent = '定位失敗，請手動輸入';
-          els.gpsStatusBadge.className = 'text-[11px] text-red-400';
-        },
-        { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
-      );
-    }
+    let gpsWatchId = null;
 
     async function reverseGeocode(lat, lon) {
-      try {
-        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=zh-TW`;
-        const res = await fetch(url, {
-          headers: { 'Accept': 'application/json' }
-        });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const data = await res.json();
+      const now = Date.now();
+      if (now - state.lastGeocodeTime < 15000) return;
+      state.lastGeocodeTime = now;
 
-        // 組合台灣習慣的簡潔中文地址
+      try {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&accept-language=zh-TW`;
+        const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
+        if (!resp.ok) throw new Error('反查地址失敗');
+        const data = await resp.json();
+
         let formatted = '';
-        if (data.address) {
+        if (data && data.address) {
           const a = data.address;
           const city = a.city || a.county || '';
-          const district = a.suburb || a.town || a.city_district || a.village || '';
+          const district = a.suburb || a.town || a.village || a.city_district || '';
           const road = a.road || a.pedestrian || a.neighbourhood || '';
           const house = a.house_number ? `${a.house_number}號` : '';
-          formatted = `${city}${district}${road}${house}`.trim();
+          formatted = `${city}${district}${road}${house}`;
         }
-        if (!formatted && data.display_name) {
+        if (!formatted && data && data.display_name) {
           formatted = data.display_name.split(',').slice(0, 3).reverse().join('');
         }
 
         if (formatted && !state.manualAddressEdited) {
           state.address = formatted;
           els.inputAddress.value = formatted;
+          els.gpsStatusBadge.textContent = '已取得地址';
+          els.gpsStatusBadge.className = 'text-[11px] text-emerald-400';
           updateWatermarkPreview();
         }
       } catch (err) {
         console.warn('地址反查失敗:', err);
+        els.gpsStatusBadge.textContent = '僅取得座標';
+        els.gpsStatusBadge.className = 'text-[11px] text-amber-400';
       }
+    }
+
+    function startGPS() {
+      if (!('geolocation' in navigator)) {
+        els.gpsStatusBadge.textContent = '不支援定位';
+        els.gpsStatusBadge.className = 'text-[11px] text-red-400';
+        return;
+      }
+
+      if (gpsWatchId !== null) {
+        navigator.geolocation.clearWatch(gpsWatchId);
+      }
+
+      els.gpsStatusBadge.textContent = '定位中...';
+      els.gpsStatusBadge.className = 'text-[11px] text-amber-300';
+
+      gpsWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          state.lat = pos.coords.latitude;
+          state.lon = pos.coords.longitude;
+          if (!state.address) {
+            els.gpsStatusBadge.textContent = '反查地址中...';
+          }
+          updateWatermarkPreview();
+          reverseGeocode(state.lat, state.lon);
+        },
+        (err) => {
+          console.warn('GPS 錯誤:', err);
+          els.gpsStatusBadge.textContent = '定位權限未開';
+          els.gpsStatusBadge.className = 'text-[11px] text-red-400';
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }
+      );
     }
 
     /**
@@ -945,13 +950,8 @@
     async function startCamera() {
       try {
         if (state.stream) {
-          state.stream.getTracks().forEach((track) => track.stop());
+          state.stream.getTracks().forEach((t) => t.stop());
           state.stream = null;
-        }
-
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showToast('此瀏覽器不支援即時相機，請使用右上角按鈕拍照');
-          return;
         }
 
         const constraints = {
@@ -963,13 +963,138 @@
           audio: false
         };
 
-        state.stream = await navigator.mediaDevices.getUserMedia(constraints);
-        els.video.srcObject = state.stream;
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        state.stream = stream;
+        els.video.srcObject = stream;
         await els.video.play();
       } catch (err) {
-        console.error('開啟相機失敗:', err);
-        showToast('無法開啟相機，請確認權限與 HTTPS 連線，或使用右上角按鈕');
+        console.error('無法啟動相機:', err);
+        showToast('無法開啟相機，請確認已允許權限或改用右上角選圖', 3500);
       }
+    }
+
+    /**
+     * ============================================================
+     * 位置小圖示樣式（即時預覽 SVG + Canvas 向量繪製）
+     * ============================================================
+     */
+    function getLocationIconHTML(style) {
+      switch (style) {
+        case 'pin-minimal':
+          return `<svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-6-5.686-6-10a6 6 0 1112 0c0 4.314-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>`;
+        case 'bar':
+          return `<span class="inline-block w-[3px] h-4 bg-amber-300 rounded-full"></span>`;
+        case 'house':
+          return `<svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 11.5L12 4l9 7.5M5 10v9a1 1 0 001 1h12a1 1 0 001-1v-9"/><path stroke-linecap="round" stroke-linejoin="round" d="M9.5 20v-5.5h5V20"/></svg>`;
+        case 'diamond':
+          return `<span class="text-amber-300 text-xs leading-none">◆</span>`;
+        case 'emoji':
+          return `<span class="leading-none">📍</span>`;
+        case 'none':
+        default:
+          return '';
+      }
+    }
+
+    function drawLocationIconCanvas(ctx, style, x, y, size) {
+      if (style === 'none') return 0;
+      const color = '#FCD34D';
+      ctx.save();
+
+      if (style === 'bar') {
+        const barW = Math.max(3, Math.round(size * 0.14));
+        const barH = Math.round(size * 0.88);
+        const offsetY = Math.round((size - barH) / 2);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(x, y + offsetY, barW, barH, barW / 2);
+        ctx.fill();
+        ctx.restore();
+        return barW + Math.round(size * 0.35);
+      }
+
+      if (style === 'pin-minimal') {
+        const r = size * 0.32;
+        const cx = x + r + size * 0.06;
+        const cy = y + size * 0.38;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(2, size * 0.085);
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, Math.PI * 0.82, Math.PI * 2.18, false);
+        ctx.lineTo(cx, y + size * 0.96);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.36, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        return Math.round(size * 0.92);
+      }
+
+      if (style === 'house') {
+        const w = size * 0.86;
+        const h = size * 0.86;
+        const ox = x;
+        const oy = y + (size - h) / 2;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(2, size * 0.085);
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        // 屋頂
+        ctx.beginPath();
+        ctx.moveTo(ox, oy + h * 0.48);
+        ctx.lineTo(ox + w * 0.5, oy + h * 0.06);
+        ctx.lineTo(ox + w, oy + h * 0.48);
+        ctx.stroke();
+        // 屋身
+        ctx.beginPath();
+        ctx.moveTo(ox + w * 0.16, oy + h * 0.38);
+        ctx.lineTo(ox + w * 0.16, oy + h * 0.95);
+        ctx.lineTo(ox + w * 0.84, oy + h * 0.95);
+        ctx.lineTo(ox + w * 0.84, oy + h * 0.38);
+        ctx.stroke();
+        ctx.restore();
+        return Math.round(size * 1.12);
+      }
+
+      if (style === 'diamond') {
+        const d = size * 0.52;
+        const cx = x + d * 0.55;
+        const cy = y + size * 0.5;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - d * 0.5);
+        ctx.lineTo(cx + d * 0.5, cy);
+        ctx.lineTo(cx, cy + d * 0.5);
+        ctx.lineTo(cx - d * 0.5, cy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        return Math.round(size * 0.82);
+      }
+
+      if (style === 'emoji') {
+        ctx.font = `${size}px sans-serif`;
+        ctx.textBaseline = 'top';
+        ctx.fillText('📍', x, y);
+        ctx.restore();
+        return Math.round(size * 1.18);
+      }
+
+      ctx.restore();
+      return 0;
+    }
+
+    function getLocationIconReserveWidth(style, size) {
+      if (style === 'none') return 0;
+      if (style === 'bar') return Math.max(3, Math.round(size * 0.14)) + Math.round(size * 0.35);
+      if (style === 'pin-minimal') return Math.round(size * 0.92);
+      if (style === 'house') return Math.round(size * 1.12);
+      if (style === 'diamond') return Math.round(size * 0.82);
+      if (style === 'emoji') return Math.round(size * 1.18);
+      return 0;
     }
 
     /**
@@ -983,12 +1108,21 @@
       const scale = scaleMap[state.fontSize] || 1;
       els.wmCard.style.fontSize = `${scale}em`;
 
-      // 自訂位置
+      // 自訂位置（搭配自選小圖示）
       if (state.customLocation.trim()) {
-        els.wmLocation.textContent = `📍 ${state.customLocation.trim()}`;
+        const iconHtml = getLocationIconHTML(state.locationIconStyle);
+        els.wmLocationIcon.innerHTML = iconHtml;
+        if (iconHtml) {
+          els.wmLocationIcon.classList.remove('hidden');
+        } else {
+          els.wmLocationIcon.classList.add('hidden');
+        }
+        els.wmLocationText.textContent = state.customLocation.trim();
         els.wmLocation.classList.remove('hidden');
+        els.wmLocation.classList.add('flex');
       } else {
         els.wmLocation.classList.add('hidden');
+        els.wmLocation.classList.remove('flex');
       }
 
       // 時間
@@ -1156,10 +1290,11 @@
 
       if (state.customLocation.trim()) {
         drawItems.push({
-          text: `📍 ${state.customLocation.trim()}`,
+          text: state.customLocation.trim(),
           size: Math.round(baseFontSize * 1.18),
           weight: '700',
-          color: '#FFFFFF'
+          color: '#FFFFFF',
+          locationIcon: state.locationIconStyle
         });
       }
       if (state.showTime) {
@@ -1217,14 +1352,23 @@
 
         for (const item of drawItems) {
           ctx.font = `${item.weight} ${item.size}px ${fontFamily}`;
-          const wrapped = wrapTextLines(ctx, item.text, maxTextWidth);
+          const iconReserve = item.locationIcon ? getLocationIconReserveWidth(item.locationIcon, item.size) : 0;
+          const wrapped = wrapTextLines(ctx, item.text, Math.max(80, maxTextWidth - iconReserve));
           const lineH = Math.round(item.size * 1.38);
-          for (const line of wrapped) {
-            const w = ctx.measureText(line).width;
+          wrapped.forEach((line, idx) => {
+            const extraW = idx === 0 ? iconReserve : 0;
+            const w = ctx.measureText(line).width + extraW;
             if (w > maxLineW) maxLineW = w;
-            renderedLines.push({ line, size: item.size, weight: item.weight, color: item.color, lineH });
+            renderedLines.push({
+              line,
+              size: item.size,
+              weight: item.weight,
+              color: item.color,
+              lineH,
+              locationIcon: idx === 0 ? item.locationIcon : null
+            });
             totalTextH += lineH;
-          }
+          });
         }
 
         const boxW = maxLineW + cardPadX * 2;
@@ -1269,32 +1413,86 @@
             ctx.shadowOffsetX = 0;
             ctx.shadowOffsetY = Math.round(row.size * 0.08);
           }
-          ctx.fillText(row.line, boxX + cardPadX, cursorY);
+          let textX = boxX + cardPadX;
+          if (row.locationIcon && row.locationIcon !== 'none') {
+            textX += drawLocationIconCanvas(ctx, row.locationIcon, textX, cursorY, row.size);
+          }
+          ctx.fillText(row.line, textX, cursorY);
           ctx.restore();
           cursorY += row.lineH;
         }
       }
 
-      // 輸出高畫質 JPEG
+      // 輸出高畫質 JPEG 並加入暫存相簿
       const filename = `watermark_${getFilenameTimestamp()}.jpg`;
       canvas.toBlob((blob) => {
         if (!blob) {
           showToast('照片合成失敗，請重試');
           return;
         }
-        state.lastBlob = blob;
-        state.lastFilename = filename;
-        if (state.lastDataUrl) URL.revokeObjectURL(state.lastDataUrl);
-        state.lastDataUrl = URL.createObjectURL(blob);
+        const dataUrl = URL.createObjectURL(blob);
+        state.photoGallery.push({ blob, dataUrl, filename });
+        // 最多保留最近 20 張，避免 iPhone 記憶體過高
+        if (state.photoGallery.length > 20) {
+          const removed = state.photoGallery.shift();
+          if (removed && removed.dataUrl) URL.revokeObjectURL(removed.dataUrl);
+        }
+        state.previewIndex = state.photoGallery.length - 1;
 
-        // 更新縮圖與預覽視窗
-        els.lastPhotoThumb.src = state.lastDataUrl;
+        updateGalleryThumbUI();
+
+        if (state.burstMode) {
+          showToast(`已拍第 ${state.photoGallery.length} 張（點右下角可一次存入相簿）`, 2000);
+        } else {
+          openPreviewModal();
+        }
+      }, 'image/jpeg', 0.93);
+    }
+
+    function updateGalleryThumbUI() {
+      const count = state.photoGallery.length;
+      if (count > 0) {
+        const latest = state.photoGallery[count - 1];
+        els.lastPhotoThumb.src = latest.dataUrl;
         els.lastPhotoThumb.classList.remove('hidden');
         els.lastPhotoPlaceholder.classList.add('hidden');
         els.btnLastPhoto.disabled = false;
+        els.photoCountBadge.textContent = count;
+        els.photoCountBadge.classList.remove('hidden');
+      } else {
+        els.lastPhotoThumb.src = '';
+        els.lastPhotoThumb.classList.add('hidden');
+        els.lastPhotoPlaceholder.classList.remove('hidden');
+        els.btnLastPhoto.disabled = true;
+        els.photoCountBadge.classList.add('hidden');
+      }
+    }
 
-        openPreviewModal();
-      }, 'image/jpeg', 0.93);
+    function renderPreviewModalContent() {
+      const count = state.photoGallery.length;
+      if (count === 0) {
+        closePreviewModal();
+        return;
+      }
+      if (state.previewIndex < 0) state.previewIndex = 0;
+      if (state.previewIndex >= count) state.previewIndex = count - 1;
+
+      const current = state.photoGallery[state.previewIndex];
+      els.previewImage.src = current.dataUrl;
+      els.previewCounter.textContent = count > 1 ? `(${state.previewIndex + 1} / ${count})` : '';
+
+      if (count > 1) {
+        els.btnPrevPhoto.classList.remove('hidden');
+        els.btnNextPhoto.classList.remove('hidden');
+        els.btnShareAll.classList.remove('hidden');
+        els.btnShareAll.textContent = `一次存全部 (${count}張)`;
+        els.btnClearGallery.classList.remove('hidden');
+      } else {
+        els.btnPrevPhoto.classList.add('hidden');
+        els.btnNextPhoto.classList.add('hidden');
+        els.btnShareAll.classList.add('hidden');
+        els.btnClearGallery.classList.add('hidden');
+      }
     }
 
     function takePhoto() {
@@ -1312,10 +1510,8 @@
     }
 
     function openPreviewModal() {
-      if (!state.lastDataUrl) return;
-      els.previewImage.src = state.lastDataUrl;
-      els.btnDownloadPhoto.href = state.lastDataUrl;
-      els.btnDownloadPhoto.download = state.lastFilename;
+      if (state.photoGallery.length === 0) return;
+      renderPreviewModalContent();
       els.previewModal.classList.remove('hidden');
       els.previewModal.classList.add('flex');
     }
@@ -1454,6 +1650,16 @@
       saveSettings();
       updateOrientationUI();
     });
+    els.selectLocationIcon.addEventListener('change', (e) => {
+      state.locationIconStyle = e.target.value;
+      saveSettings();
+      updateWatermarkPreview();
+    });
+    els.toggleBurst.addEventListener('change', (e) => {
+      state.burstMode = e.target.checked;
+      saveSettings();
+      showToast(state.burstMode ? '已開啟連拍模式（拍完可一次全存）' : '已切換為拍完立即預覽');
+    });
 
     // 8b. 公司 Logo 上傳、縮放記憶與客製化事件
     els.inputLogoFile.addEventListener('change', (e) => {
@@ -1530,29 +1736,64 @@
       updateWatermarkPreview();
     });
 
-    // 9. 預覽視窗與 iPhone 原生分享 / 儲存按鈕
-    els.btnLastPhoto.addEventListener('click', openPreviewModal);
+    // 9. 預覽視窗與 iPhone 原生分享 / 批次儲存按鈕
+    els.btnLastPhoto.addEventListener('click', () => {
+      if (state.photoGallery.length === 0) return;
+      state.previewIndex = state.photoGallery.length - 1;
+      openPreviewModal();
+    });
     els.btnClosePreview.addEventListener('click', closePreviewModal);
 
-    els.btnSharePhoto.addEventListener('click', async () => {
-      if (!state.lastBlob) return;
+    els.btnPrevPhoto.addEventListener('click', () => {
+      if (state.photoGallery.length <= 1) return;
+      state.previewIndex = (state.previewIndex - 1 + state.photoGallery.length) % state.photoGallery.length;
+      renderPreviewModalContent();
+    });
+
+    els.btnNextPhoto.addEventListener('click', () => {
+      if (state.photoGallery.length <= 1) return;
+      state.previewIndex = (state.previewIndex + 1) % state.photoGallery.length;
+      renderPreviewModalContent();
+    });
+
+    els.btnClearGallery.addEventListener('click', () => {
+      state.photoGallery.forEach((item) => {
+        if (item.dataUrl) URL.revokeObjectURL(item.dataUrl);
+      });
+      state.photoGallery = [];
+      state.previewIndex = 0;
+      updateGalleryThumbUI();
+      closePreviewModal();
+      showToast('已清空暫存相片');
+    });
+
+    async function sharePhotosToAlbum(items) {
+      if (!items || items.length === 0) return;
       try {
-        const file = new File([state.lastBlob], state.lastFilename, { type: 'image/jpeg' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        const files = items.map((item) => new File([item.blob], item.filename, { type: 'image/jpeg' }));
+        if (navigator.canShare && navigator.canShare({ files })) {
           await navigator.share({
-            files: [file],
+            files,
             title: '水印照片'
           });
         } else {
-          // 若瀏覽器不支援 Web Share API，改觸發下載
-          els.btnDownloadPhoto.click();
-          showToast('已觸發下載，或可長按照片儲存');
+          showToast('請直接長按上方照片，即可選擇「加入照片」');
         }
       } catch (err) {
         if (err.name !== 'AbortError') {
-          showToast('分享失敗，請直接長按照片儲存');
+          showToast('請直接長按上方照片，即可選擇「加入照片」');
         }
       }
+    }
+
+    els.btnSharePhoto.addEventListener('click', async () => {
+      const current = state.photoGallery[state.previewIndex];
+      if (!current) return;
+      await sharePhotosToAlbum([current]);
+    });
+
+    els.btnShareAll.addEventListener('click', async () => {
+      await sharePhotosToAlbum(state.photoGallery);
     });
 
     // 10. 視窗大小或系統方向改變時更新版面
